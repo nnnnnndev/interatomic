@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MIE 201 - Bond Potential Lab</title>
+    <style>
+        body { margin: 0; background-color: #050508; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+        
+        #ui-header { position: absolute; top: 20px; left: 20px; z-index: 10; pointer-events: none; }
+        h1 { margin: 0; font-size: 1.5rem; letter-spacing: 2px; text-transform: uppercase; color: #fff; }
+        h2 { margin: 0; font-size: 0.8rem; font-weight: 300; opacity: 0.6; }
+
+        /* The Main Plot Container */
+        #plot-container { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; }
+        svg { width: 80%; height: 70%; overflow: visible; }
+
+        /* Atom Slider Area */
+        #atom-viewer { 
+            position: absolute; top: 20px; right: 20px; 
+            width: 300px; height: 180px; 
+            background: rgba(255,255,255,0.05); 
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px; backdrop-filter: blur(10px);
+            display: flex; flex-direction: column; align-items: center; justify-content: space-around;
+            padding: 10px;
+        }
+        .atom-track { width: 240px; height: 60px; position: relative; display: flex; align-items: center; }
+        .atom { width: 30px; height: 30px; border-radius: 50%; position: absolute; box-shadow: 0 0 15px rgba(255,255,255,0.3); }
+        #atom-fixed { left: 40px; background: #888; }
+        #atom-mobile { left: 160px; background: #00ffff; transition: background 0.2s; }
+
+        /* Controls */
+        #controls { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); width: 350px; text-align: center; }
+        input[type=range] { width: 100%; cursor: pointer; accent-color: #00ffff; }
+        .legend { margin-top: 15px; display: flex; justify-content: center; gap: 20px; font-size: 0.7rem; color: #aaa; text-transform: uppercase; }
+        .key-hint { color: #00ffff; font-weight: bold; border: 1px solid #444; padding: 2px 6px; border-radius: 4px; margin-right: 5px; }
+
+        /* Graph Elements */
+        .axis { stroke: rgba(255,255,255,0.2); stroke-width: 1; }
+        #potential-curve { fill: none; stroke: #555; stroke-width: 3; transition: d 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        #tracker-dot { transition: fill 0.2s, r 0.1s; filter: drop-shadow(0 0 8px currentColor); }
+        .label { font-size: 12px; fill: rgba(255,255,255,0.5); }
+    </style>
+</head>
+<body>
+
+    <div id="ui-header">
+        <h1>Bond Potential Lab</h1>
+        <h2>Interatomic Separation vs. Potential Energy</h2>
+    </div>
+
+    <div id="atom-viewer">
+        <div class="atom-track">
+            <div id="atom-fixed" class="atom"></div>
+            <div id="atom-mobile" class="atom"></div>
+        </div>
+        <div id="bond-type-display" style="color:#00ffff; font-weight:bold; letter-spacing:1px; text-transform:uppercase; font-size:0.9rem;">Metallic Bond</div>
+    </div>
+
+    <div id="plot-container">
+        <svg viewBox="0 0 800 500">
+            <line x1="50" y1="250" x2="750" y2="250" class="axis" /> <line x1="100" y1="50" x2="100" y2="450" class="axis" /> <text x="700" y="270" class="label">Separation (r)</text>
+            <text x="60" y="70" class="label" transform="rotate(-90, 60, 70)">Energy (U)</text>
+            
+            <path id="potential-curve" d="" />
+            <circle id="tracker-dot" r="6" cx="0" cy="0" fill="white" />
+        </svg>
+    </div>
+
+    <div id="controls">
+        <input type="range" id="r-slider" min="0.85" max="3.5" step="0.01" value="1.5">
+        <div class="legend">
+            <span><span class="key-hint">1</span> Metallic</span>
+            <span><span class="key-hint">2</span> Ionic</span>
+            <span><span class="key-hint">3</span> Covalent</span>
+            <span><span class="key-hint">4</span> Secondary</span>
+        </div>
+    </div>
+
+    <script>
+        const curvePath = document.getElementById('potential-curve');
+        const trackerDot = document.getElementById('tracker-dot');
+        const atomMobile = document.getElementById('atom-mobile');
+        const rSlider = document.getElementById('r-slider');
+        const typeDisplay = document.getElementById('bond-type-display');
+
+        // Physics Constants for LJ Potential: U(r) = 4ε[ (σ/r)^12 - (σ/r)^6 ]
+        const bondPresets = {
+            1: { name: "Metallic Bond", eps: 40, sig: 1.1, color: "#00ffff" },
+            2: { name: "Ionic Bond", eps: 120, sig: 0.9, color: "#ff00ff" },
+            3: { name: "Covalent Bond", eps: 180, sig: 0.8, color: "#ffff00" },
+            4: { name: "Secondary (vdW)", eps: 10, sig: 1.4, color: "#00ff00" }
+        };
+
+        let currentType = bondPresets[1];
+
+        function calculateU(r, eps, sig) {
+            const ratio = sig / r;
+            const r6 = Math.pow(ratio, 6);
+            const r12 = r6 * r6;
+            return 4 * eps * (r12 - r6);
+        }
+
+        function drawCurve() {
+            let points = [];
+            for (let r = 0.8; r <= 5; r += 0.05) {
+                const u = calculateU(r, currentType.eps, currentType.sig);
+                const x = 100 + (r * 120);
+                const y = 250 + u; // SVG y increases downwards
+                
+                // Clamp Y for drawing
+                const clampedY = Math.max(20, Math.min(480, y));
+                points.push(`${x},${clampedY}`);
+            }
+            curvePath.setAttribute('d', `M ${points.join(' L ')}`);
+        }
+
+        function update() {
+            const r = parseFloat(rSlider.value);
+            const u = calculateU(r, currentType.eps, currentType.sig);
+            
+            // Update Graph Dot
+            const dotX = 100 + (r * 120);
+            const dotY = 250 + u;
+            trackerDot.setAttribute('cx', dotX);
+            trackerDot.setAttribute('cy', dotY);
+
+            // Equilibrium distance is approx r0 = 1.122 * sigma
+            const r0 = 1.122 * currentType.sig;
+            const diff = r - r0;
+
+            // Color Logic
+            let statusColor;
+            if (Math.abs(diff) < 0.05) {
+                statusColor = "#00ff00"; // Green: Equilibrium
+            } else if (diff < 0) {
+                statusColor = "#ff4444"; // Red: Repulsion
+            } else {
+                statusColor = "#ffaa00"; // Orange: Attraction
+            }
+
+            trackerDot.setAttribute('fill', statusColor);
+            atomMobile.style.background = statusColor;
+            atomMobile.style.boxShadow = `0 0 20px ${statusColor}`;
+
+            // Update Atom Visualization
+            const visualOffset = r * 50; 
+            atomMobile.style.left = `${40 + visualOffset}px`;
+        }
+
+        // Handle Key Inputs
+        window.addEventListener('keydown', (e) => {
+            const key = e.key;
+            if (bondPresets[key]) {
+                currentType = bondPresets[key];
+                typeDisplay.innerText = currentType.name;
+                typeDisplay.style.color = currentType.color;
+                rSlider.style.accentColor = currentType.color;
+                drawCurve();
+                update();
+            }
+        });
+
+        rSlider.addEventListener('input', update);
+        
+        // Initial Draw
+        drawCurve();
+        update();
+
+    </script>
+</body>
+</html>
