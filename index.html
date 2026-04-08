@@ -8,74 +8,85 @@
         body { margin: 0; background-color: #050508; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
         
         #ui-header { position: absolute; top: 20px; left: 20px; z-index: 10; pointer-events: none; }
-        h1 { margin: 0; font-size: 1.5rem; letter-spacing: 2px; text-transform: uppercase; color: #fff; }
+        h1 { margin: 0; font-size: 1.5rem; letter-spacing: 2px; text-transform: uppercase; color: #fff; text-shadow: 0 0 10px rgba(255,255,255,0.7); }
         h2 { margin: 0; font-size: 0.8rem; font-weight: 300; opacity: 0.6; }
 
         /* The Main Plot Container */
         #plot-container { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; }
-        svg { width: 80%; height: 70%; overflow: visible; }
+        svg { width: 85%; height: 75%; overflow: visible; }
 
-        /* Atom Slider Area */
-        #atom-viewer { 
+        /* Atom Slider and Button Area */
+        #control-panel { 
             position: absolute; top: 20px; right: 20px; 
-            width: 300px; height: 180px; 
+            width: 320px; height: 260px; 
             background: rgba(255,255,255,0.05); 
             border: 1px solid rgba(255,255,255,0.1);
             border-radius: 12px; backdrop-filter: blur(10px);
             display: flex; flex-direction: column; align-items: center; justify-content: space-around;
-            padding: 10px;
+            padding: 10px; z-index: 20;
         }
-        .atom-track { width: 240px; height: 60px; position: relative; display: flex; align-items: center; }
+        
+        .atom-track { width: 280px; height: 60px; position: relative; display: flex; align-items: center; }
         .atom { width: 30px; height: 30px; border-radius: 50%; position: absolute; box-shadow: 0 0 15px rgba(255,255,255,0.3); }
         #atom-fixed { left: 40px; background: #888; }
         #atom-mobile { left: 160px; background: #00ffff; transition: background 0.2s; }
 
-        /* Controls */
-        #controls { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); width: 350px; text-align: center; }
-        input[type=range] { width: 100%; cursor: pointer; accent-color: #00ffff; }
-        .legend { margin-top: 15px; display: flex; justify-content: center; gap: 20px; font-size: 0.7rem; color: #aaa; text-transform: uppercase; }
-        .key-hint { color: #00ffff; font-weight: bold; border: 1px solid #444; padding: 2px 6px; border-radius: 4px; margin-right: 5px; }
+        #r-label-container { text-align: center; color: rgba(255,255,255,0.6); font-size: 0.75rem; text-transform: uppercase; }
+        #r-display { font-weight: bold; color: #fff; font-size: 0.85rem; }
 
+        /* Numpad-style buttons */
+        #preset-buttons { display: grid; grid-template-columns: repeat(2, 120px); gap: 10px; margin-top: 10px; }
+        .preset-btn { 
+            height: 40px; background: rgba(0,0,0,0.5); border: 1px solid #444; border-radius: 6px;
+            color: white; font-size: 0.75rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;
+            cursor: pointer; transition: 0.1s; display: flex; align-items: center; justify-content: center;
+        }
+        .preset-btn.active { border-color: currentColor; box-shadow: 0 0 10px currentColor; color: #fff; }
+        
         /* Graph Elements */
         .axis { stroke: rgba(255,255,255,0.2); stroke-width: 1; }
-        #potential-curve { fill: none; stroke: #555; stroke-width: 3; transition: d 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        #potential-curve { fill: none; stroke: #fff; stroke-width: 3; transition: d 0.4s cubic-bezier(0.4, 0, 0.2, 1); filter: drop-shadow(0 0 5px rgba(255,255,255,0.3));}
         #tracker-dot { transition: fill 0.2s, r 0.1s; filter: drop-shadow(0 0 8px currentColor); }
-        .label { font-size: 12px; fill: rgba(255,255,255,0.5); }
+        .label { font-size: 12px; fill: rgba(255,255,255,0.6); font-weight: 300; }
+        
+        #r0-dotted-line { stroke: rgba(255,255,255,0.5); stroke-width: 1; stroke-dasharray: 4; transition: opacity 0.3s; }
+        #r0-label { fill: #fff; font-size: 14px; font-weight: 700; }
     </style>
 </head>
 <body>
 
     <div id="ui-header">
         <h1>Bond Potential Lab</h1>
-        <h2>Interatomic Separation vs. Potential Energy</h2>
+        <h2>Potential Energy (U) vs. Atomic Distance (r)</h2>
     </div>
 
-    <div id="atom-viewer">
+    <div id="control-panel">
         <div class="atom-track">
             <div id="atom-fixed" class="atom"></div>
             <div id="atom-mobile" class="atom"></div>
         </div>
-        <div id="bond-type-display" style="color:#00ffff; font-weight:bold; letter-spacing:1px; text-transform:uppercase; font-size:0.9rem;">Metallic Bond</div>
+        
+        <input type="range" id="r-slider" min="0.65" max="4.0" step="0.01" value="1.5" style="width: 100%; cursor: pointer; accent-color: #00ffff; ">
+        <div id="r-label-container">(atomic distance) <span id="r-display">---</span></div>
+        
+        <div id="preset-buttons">
+            <div class="preset-btn active" id="btn-1" style="color: #00ffff;" onclick="loadPreset(1)">1 Metallic</div>
+            <div class="preset-btn" id="btn-2" style="color: #ff00ff;" onclick="loadPreset(2)">2 Ionic</div>
+            <div class="preset-btn" id="btn-3" style="color: #ffff00;" onclick="loadPreset(3)">3 Covalent</div>
+            <div class="preset-btn" id="btn-4" style="color: #00ff00;" onclick="loadPreset(4)">4 Secondary</div>
+        </div>
     </div>
 
     <div id="plot-container">
         <svg viewBox="0 0 800 500">
-            <line x1="50" y1="250" x2="750" y2="250" class="axis" /> <line x1="100" y1="50" x2="100" y2="450" class="axis" /> <text x="700" y="270" class="label">Separation (r)</text>
-            <text x="60" y="70" class="label" transform="rotate(-90, 60, 70)">Energy (U)</text>
+            <line x1="50" y1="250" x2="750" y2="250" class="axis" /> <line x1="100" y1="50" x2="100" y2="450" class="axis" /> <text x="700" y="270" class="label">Atomic distance (r)</text>
+            <text x="60" y="70" class="label" transform="rotate(-90, 60, 70)">Potential Energy (U)</text>
             
             <path id="potential-curve" d="" />
+            <line id="r0-dotted-line" x1="0" y1="250" x2="0" y2="490" opacity="0" />
+            <text id="r0-label" x="0" y="490" text-anchor="middle" opacity="0">r₀</text>
             <circle id="tracker-dot" r="6" cx="0" cy="0" fill="white" />
         </svg>
-    </div>
-
-    <div id="controls">
-        <input type="range" id="r-slider" min="0.85" max="3.5" step="0.01" value="1.5">
-        <div class="legend">
-            <span><span class="key-hint">1</span> Metallic</span>
-            <span><span class="key-hint">2</span> Ionic</span>
-            <span><span class="key-hint">3</span> Covalent</span>
-            <span><span class="key-hint">4</span> Secondary</span>
-        </div>
     </div>
 
     <script>
@@ -83,14 +94,17 @@
         const trackerDot = document.getElementById('tracker-dot');
         const atomMobile = document.getElementById('atom-mobile');
         const rSlider = document.getElementById('r-slider');
-        const typeDisplay = document.getElementById('bond-type-display');
+        const rDisplay = document.getElementById('r-display');
+        
+        const r0Line = document.getElementById('r0-dotted-line');
+        const r0Text = document.getElementById('r0-label');
 
         // Physics Constants for LJ Potential: U(r) = 4ε[ (σ/r)^12 - (σ/r)^6 ]
         const bondPresets = {
-            1: { name: "Metallic Bond", eps: 40, sig: 1.1, color: "#00ffff" },
-            2: { name: "Ionic Bond", eps: 120, sig: 0.9, color: "#ff00ff" },
-            3: { name: "Covalent Bond", eps: 180, sig: 0.8, color: "#ffff00" },
-            4: { name: "Secondary (vdW)", eps: 10, sig: 1.4, color: "#00ff00" }
+            1: { eps: 40, sig: 1.1, visualRange: [0.75, 4.0] }, // Metallic
+            2: { eps: 120, sig: 0.9, visualRange: [0.65, 3.5] }, // Ionic
+            3: { eps: 180, sig: 0.8, visualRange: [0.6, 3.0] }, // Covalent
+            4: { eps: 10, sig: 1.4, visualRange: [0.85, 5.0] } // Secondary
         };
 
         let currentType = bondPresets[1];
@@ -104,13 +118,14 @@
 
         function drawCurve() {
             let points = [];
-            for (let r = 0.8; r <= 5; r += 0.05) {
+            // Extend the range for better visualization
+            for (let r = 0.65; r <= 8.0; r += 0.05) {
                 const u = calculateU(r, currentType.eps, currentType.sig);
-                const x = 100 + (r * 120);
-                const y = 250 + u; // SVG y increases downwards
+                const x = 100 + (r * 100); // Stretch X to match wider range
+                const y = 250 + (u * 1); // Maintain a consistent Y scale
                 
-                // Clamp Y for drawing
-                const clampedY = Math.max(20, Math.min(480, y));
+                // Clamp Y for drawing: Make sure the curve goes high on the left
+                const clampedY = Math.max(10, Math.min(490, y));
                 points.push(`${x},${clampedY}`);
             }
             curvePath.setAttribute('d', `M ${points.join(' L ')}`);
@@ -118,26 +133,44 @@
 
         function update() {
             const r = parseFloat(rSlider.value);
+            rDisplay.innerText = r.toFixed(2);
+            
             const u = calculateU(r, currentType.eps, currentType.sig);
             
             // Update Graph Dot
-            const dotX = 100 + (r * 120);
-            const dotY = 250 + u;
+            const dotX = 100 + (r * 100);
+            const dotY = 250 + (u * 1);
             trackerDot.setAttribute('cx', dotX);
             trackerDot.setAttribute('cy', dotY);
 
-            // Equilibrium distance is approx r0 = 1.122 * sigma
+            // Calculate r0 - The real equilibrium distance
             const r0 = 1.122 * currentType.sig;
-            const diff = r - r0;
+            const u0 = calculateU(r0, currentType.eps, currentType.sig);
+            
+            // Show/Hide r0 Annotation
+            const r0_X = 100 + (r0 * 100);
+            const r0_Y = 250 + (u0 * 1);
+            
+            r0Line.setAttribute('x1', r0_X);
+            r0Line.setAttribute('y1', r0_Y);
+            r0Line.setAttribute('x2', r0_X);
+            r0Text.setAttribute('x', r0_X);
+            
+            r0Line.setAttribute('opacity', 1);
+            r0Text.setAttribute('opacity', 1);
 
             // Color Logic
+            const diff = r - r0;
             let statusColor;
-            if (Math.abs(diff) < 0.05) {
+            if (Math.abs(diff) < 0.04) {
                 statusColor = "#00ff00"; // Green: Equilibrium
+                trackerDot.setAttribute('r', 8); // Pulse a bit at the minimum
             } else if (diff < 0) {
                 statusColor = "#ff4444"; // Red: Repulsion
+                trackerDot.setAttribute('r', 6);
             } else {
                 statusColor = "#ffaa00"; // Orange: Attraction
+                trackerDot.setAttribute('r', 6);
             }
 
             trackerDot.setAttribute('fill', statusColor);
@@ -149,24 +182,28 @@
             atomMobile.style.left = `${40 + visualOffset}px`;
         }
 
-        // Handle Key Inputs
-        window.addEventListener('keydown', (e) => {
-            const key = e.key;
+        function loadPreset(key) {
             if (bondPresets[key]) {
                 currentType = bondPresets[key];
-                typeDisplay.innerText = currentType.name;
-                typeDisplay.style.color = currentType.color;
-                rSlider.style.accentColor = currentType.color;
+                
+                // Update Button Active States
+                document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+                document.getElementById('btn-' + key).classList.add('active');
+                
+                // Update Slider with new suggested ranges
+                rSlider.min = currentType.visualRange[0];
+                rSlider.max = currentType.visualRange[1];
+                rSlider.value = currentType.visualRange[0] * 1.5; // Start a little beyond repulsion
+                
                 drawCurve();
                 update();
             }
-        });
+        }
 
         rSlider.addEventListener('input', update);
         
-        // Initial Draw
-        drawCurve();
-        update();
+        // Initial setup
+        loadPreset(1);
 
     </script>
 </body>
